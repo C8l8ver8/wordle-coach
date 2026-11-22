@@ -430,3 +430,5 @@ minutes. Set the environment variable `WC_QUICK=1` to skip the four slowest test
 
 Wordle Coach's own code is released under CC0 1.0 (public domain), as set out in the `LICENSE` file. That does not cover the data files and
 libraries described above, which keep their own licences (see `NOTICE.md`).
+
+Wordle Coach was built by its author together with Claude, an AI assistant made by Anthropic.
