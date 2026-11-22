@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.idea/
+.vscode/
+
+# Your own downloaded / generated data (rebuilt by the buttons in the app)
+data/nyt_past_answers.json
+data/nyt_past_answers.damaged-*.json
+data/meta.json
+data/backups/
+
+# The two word lists are downloaded on the first run, not shipped (see NOTICE.md)
+data/answers.txt
+data/guesses.txt
+
+# Optional third-party data: not redistributed (see the README), so it stays out of the repository
+data/nyt_bot_list.txt
+
+# Scratch output from replay runs
+replay_*.json
+.pytest_cache/
+
+# Temporary files the program writes while saving
+*.tmp
+.DS_Store

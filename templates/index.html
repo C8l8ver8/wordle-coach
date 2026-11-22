@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wordle Coach</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Wordle Coach</h1>
+  <p class="tagline">Play Wordle as normal, enter each guess here, and learn <em>why</em> a word is the best next move.</p>
+  <div class="settings">
+    <label title="Every green and yellow clue must be reused, like the NYT's Hard Mode.">
+      <input type="checkbox" id="hardMode"> Hard Mode
+    </label>
+    <label id="usedLabel" title="The NYT has reused old answers since February 2026, about 1 day in 10. So a used answer is possible, but much less likely than a fresh one. 'Count as less likely' gives a used word less chance the more recently it was used: almost none for about 1.4 years, and back to a fresh word's chance after about 4.4 years. This is an estimate matched to the official WordleBot, not an NYT figure. 'Rule out' removes used words, which is risky because the answer might be one. Needs the past answers downloaded first (see Word lists at the bottom of the page).">
+      Answers used before:
+      <select id="usedMode">
+        <option value="0.1" selected>count as less likely</option>
+        <option value="1">count the same</option>
+        <option value="0">rule out (risky)</option>
+      </select>
+    </label>
+    <label title="How the coach picks your very first word. 'Best average' and 'Safest' use the results of replaying every answer with each opener (see Tested starting words); 'Most information' uses the information score alone. The first two need a saved replay run (see the README); without one, all three give the most-information word.">
+      Opening word:
+      <select id="openerGoal">
+        <option value="tested" selected>best average (tested)</option>
+        <option value="safest">safest (fewest losses)</option>
+        <option value="information">most information</option>
+      </select>
+    </label>
+    <label title="Only suggest words that could actually be the answer, so every suggestion is a real try at winning. (Fillers are still shown in the Real guess or filler panel.)">
+      <input type="checkbox" id="realOnly"> Real guesses only
+    </label>
+    <label id="newLabel" title="The NYT has started using brand-new words that are not on any list (MOXIE was one; about 1 answer in 7 in 2026). When on, once your colours leave few listed words, real-looking words that fit are also considered, each counted as far less likely than a listed word. Switch off to use only the NYT's lists.">
+      <input type="checkbox" id="newWords" checked> Allow new words
+    </label>
+    <label title="Normally only words that can be answers are considered (the NYT answer list, past answers and bot-confirmed words). Switch this on to treat every valid word as a possible answer.">
+      <input type="checkbox" id="widePool"> Treat any valid word as a possible answer
+    </label>
+  </div>
+</header>
+
+<main>
+  <section class="left">
+    <div class="card">
+      <h2>Your game</h2>
+      <ol class="howto">
+        <li>Type the word you played.</li>
+        <li>Click each letter until its colour matches what Wordle showed (grey, yellow, green).</li>
+        <li>Press <b>Add guess</b>. The coach updates.</li>
+      </ol>
+      <div id="board" role="group" aria-label="Your guesses"></div>
+      <div class="entry">
+        <label for="wordInput">Word you played</label>
+        <div class="entry-row">
+          <input id="wordInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="e.g. SLATE">
+          <input id="patternInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="colours: g y -" aria-label="Colours as letters: g green, y yellow, dash grey"
+                 title="Optional shortcut: type g (green), y (yellow) and - (grey), e.g. g-y--">
+        </div>
+        <div class="buttons">
+          <button id="addBtn" class="primary" disabled>Add guess</button>
+          <button id="undoBtn" disabled>Undo last</button>
+          <button id="resetBtn">New game</button>
+        </div>
+        <p id="entryMsg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+      <p class="legend">
+        <span class="item"><span class="badge g">&#10003;</span> right letter, right place</span>
+        <span class="item"><span class="badge y">&#8596;</span> in the word, wrong place</span>
+        <span class="item"><span class="badge x">&#10005;</span> not in the word</span></p>
+    </div>
+
+    <div class="card">
+      <h2>Check my own guess</h2>
+      <p class="hint">Thinking of playing a word? See how it compares with the best option, before you commit. Works for your starting word too.</p>
+      <div class="entry-row">
+        <input id="compareInput" maxlength="5" autocomplete="off" spellcheck="false" placeholder="e.g. TARPS" aria-label="Word to compare with the best guess">
+        <button id="compareBtn" class="primary">Compare</button>
+        <button id="compareClear" type="button">Clear</button>
+      </div>
+      <p id="compareMsg" class="msg" role="status"></p>
+      <div id="compareOut" hidden></div>
+    </div>
+
+    <div class="card" id="defineCard">
+      <h2>Look up a word</h2>
+      <p class="hint">Type or paste any word to see what it means and how to say it.</p>
+      <div class="entry-row">
+        <input id="defineInput" maxlength="20" autocomplete="off" spellcheck="false" placeholder="e.g. MOXIE" aria-label="Word to look up">
+        <button id="defineBtn" class="primary">Look up</button>
+        <button id="defineClear" type="button">Clear</button>
+      </div>
+      <div id="defineOut" aria-live="polite"></div>
+    </div>
+
+    <div class="card" id="anagramCard">
+      <h2>Anagrams</h2>
+      <p class="hint">Other words made from exactly the same letters. They are the classic Hard Mode trap: once you know the letters, several of these words can still fit.</p>
+      <div class="entry-row">
+        <input id="anagramInput" maxlength="20" autocomplete="off" spellcheck="false" placeholder="e.g. SALET" aria-label="Word to find anagrams of">
+        <button id="anagramBtn" class="primary">Find anagrams</button>
+        <button id="anagramClear" type="button">Clear</button>
+      </div>
+      <div id="anagramOut" aria-live="polite"></div>
+    </div>
+
+  </section>
+
+  <section class="right">
+    <div class="card" id="suggestCard">
+      <h2>Best next guess</h2>
+      <p id="busyNote" class="busy-note" role="status" hidden><span class="spinner" aria-hidden="true"></span>Working out the best next guess&hellip; this can take a few seconds.</p>
+      <div id="suggestOut" aria-live="polite"><p class="hint">Loading&hellip;</p></div>
+    </div>
+
+    <div class="card" id="optionsCard" hidden>
+      <h2>Real guess or filler?</h2>
+      <p class="hint">A <b>real guess</b> could be the answer. A <b>filler</b> can't be the answer, but is played purely to learn more. A filler is not an odd or made-up word: it can be a perfectly good word (even a common one) that your clues already rule out.</p>
+      <div id="optionsOut"></div>
+    </div>
+
+  </section>
+</main>
+
+<div class="lower">
+    <div class="card" id="topCard" hidden>
+      <h2>Top guesses compared</h2>
+      <p class="hint">The best guesses come first. Early on they are ranked by how much they tell you. When few words are left, they are ranked by the average number of guesses needed to finish, as the official WordleBot does, so the Bits column may not be in order.</p>
+      <ul class="hint">
+        <li><b>Type:</b> a <i>real guess</i> could be the answer, given your colours. A <i>filler</i> can't be, but it may still be an ordinary word.</li>
+        <li><b>Chance of winning:</b> the chance the word is the answer right now.</li>
+        <li><b>Past NYT answer:</b> whether the NYT has used the word before. A word used long ago counts as less likely to return, and one used recently is a long shot, however familiar it is.</li>
+        <li><b>Everyday English:</b> how common the word is, in case you would rather play a familiar one.</li>
+      </ul>
+      <p class="hint">Click a word to see why it ranks where it does (the Best next guess card above explains it). To play it, press the "Use" button on that card to copy it into the "Word you played" box.</p>
+      <p class="hint"><label>Show the top <select id="topN"><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select> guesses</label></p>
+      <table id="topTable"></table>
+      <div id="playoutBox" hidden>
+        <p class="hint">The table above is ordered by how much each word tells you. For a check that follows the game all the way through, the coach can play out the rest of the game for every possible answer after each of the top 20 words, and rank them by the average number of guesses it would take to finish. It is slow (usually 1 to 4 minutes, and it stops after about 4), so it only runs when you ask.</p>
+        <button type="button" id="playoutBtn">Check by play-out</button>
+        <div id="playoutOut" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="card" id="outcomeCard" hidden>
+      <h2>How the colours would split the answers</h2>
+      <p class="hint" id="outcomeHint"></p>
+      <table id="outcomeTable"></table>
+    </div>
+
+    <details class="card" id="candCard" hidden>
+      <summary><h2 style="display:inline">Possible answers left (<span id="candCount">0</span>)</h2></summary>
+      <div id="candGroups"></div>
+    </details>
+
+    <div class="card" id="openerCard" hidden>
+      <h2>Tested starting words</h2>
+      <p class="hint" id="openerHint"></p>
+      <details class="help"><summary>What do these columns mean?</summary><div id="openerHelpBody"></div></details>
+      <div class="scroll"><table id="openerTable"></table></div>
+    </div>
+</div>
+
+<div class="lower">
+    <div class="card" id="listsCard">
+      <h2>Word lists</h2>
+      <p id="listStatus" class="hint">Loading&hellip;</p>
+      <div class="buttons">
+        <button id="checkBtn">Check for word list updates</button>
+        <button id="applyBtn" class="primary" hidden>Apply these changes</button>
+        <button id="nytBtn" title="Downloads each past day's answer from the NYT so used words can be marked as 'used before'. Never asks for today's.">Download past NYT answers</button>
+      </div>
+      <div id="updateOut"></div>
+    </div>
+</div>
+
+<footer>
+  <p>Wordle Coach &middot; runs on your computer &middot; nothing you enter leaves it, except when you press an update button or &ldquo;Look up online&rdquo;.</p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
