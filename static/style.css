@@ -51,6 +51,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: .45; cursor: default; }
 .msg { min-height: 1.4em; margin: 8px 0 0; font-size: .9rem; color: var(--muted); }
 .msg.error { color: var(--weak); }
+.randomkeep { display: block; margin: 10px 0 0; font-size: .88rem; color: var(--muted); cursor: pointer; }
+#randomPool { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+#randomOut .bigword { margin: 4px 0; }
 .legend { font-size: .82rem; color: var(--muted); margin: 10px 0 0; }
 .badge { display: inline-block; min-width: 1.4em; text-align: center; border-radius: 4px; color: #fff; font-size: .75rem; padding: 0 3px; margin-right: 4px; }
 .badge.g { background: var(--green); } .badge.y { background: var(--yellow); color: #1d1d1f; } .badge.x { background: var(--grey); }

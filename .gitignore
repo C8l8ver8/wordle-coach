@@ -17,6 +17,10 @@ data/backups/
 data/answers.txt
 data/guesses.txt
 
+# Your own random-starting-word list and exclusions (personal, so never committed)
+data/random_openers.json
+data/random_exclude.txt
+
 # Optional third-party data: not redistributed (see the README), so it stays out of the repository
 data/nyt_bot_list.txt
 

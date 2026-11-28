@@ -73,6 +73,24 @@
         <span class="item"><span class="badge x">&#10005;</span> not in the word</span></p>
     </div>
 
+    <div class="card" id="randomCard">
+      <h2>Random starting word</h2>
+      <p class="hint">Want more of a challenge? Get a random first word instead of the best one. The coach helps you from your second guess.</p>
+      <div class="entry-row">
+        <select id="randomPool" aria-label="Where the random word comes from"
+                title="'A possible answer' gives a word that could really be the answer. 'Any valid word' also includes thousands of odd words, so it is much harder.">
+          <option value="answers" selected>A possible answer</option>
+          <option value="all">Any valid word (harder)</option>
+        </select>
+        <button id="randomBtn" class="primary">Give me a word</button>
+      </div>
+      <label class="randomkeep" title="The coach keeps a short list of the random starting words you actually played, and leaves them out of the draw. Asking for a word does not use it up. Untick this to stop using and updating the list. The list stays on your computer (data/random_openers.json).">
+        <input type="checkbox" id="randomRemember" checked> Don't offer my last <span id="randomCooldown">365</span> starting words again
+      </label>
+      <p id="randomMsg" class="msg" role="status" aria-live="polite"></p>
+      <div id="randomOut" hidden></div>
+    </div>
+
     <div class="card">
       <h2>Check my own guess</h2>
       <p class="hint">Thinking of playing a word? See how it compares with the best option, before you commit. Works for your starting word too.</p>

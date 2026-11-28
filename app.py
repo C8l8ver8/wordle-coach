@@ -23,6 +23,7 @@ from wordle_coach.explain import (OBVIOUS_WIN as EXPLAIN_OBVIOUS_WIN, DOMINANT_C
                                   explain_suggestion, explain_tested_opener)
 from wordle_coach import dictionary, familiarity, traps
 from wordle_coach.likelihood import group_candidates
+from wordle_coach import randomopener
 from wordle_coach.openers import load_replays, pick_opener, rows_from_run, table_run, win_by_two
 from wordle_coach.words import DATA_DIR, bot_solutions, load_lists, past_answers, read_json, read_words, used_answers, used_dates
 
@@ -520,6 +521,50 @@ def _replay_win_by_two(run) -> tuple[dict, dict, int]:
         eng, prior, _note = _resolve([], "answers", False, 0.1 if on else 1.0, on, on)
         weights = [prior.of(w) for w in eng.answers] if prior is not None else None
         return win_by_two(eng, run["averages"], weights), win_by_two(eng, run["averages"]), len(eng.answers)
+
+
+def _random_pool(payload) -> list[str]:
+    pool = payload.get("pool", "answers")
+    if pool not in ("answers", "all"):
+        raise ValueError("'pool' must be 'answers' or 'all'.")
+    eng = get_engine(False)
+    return eng.answers if pool == "answers" else eng.guesses
+
+
+@app.post("/api/random_opener")
+def random_opener():
+    """A random starting word for a challenge (see wordle_coach/randomopener.py). Asking uses nothing up: a word only
+    counts as played once /api/random_opener_played reports it."""
+    p = _payload()
+    pool = _random_pool(p)
+    remember = _flag(p, "remember", True)
+    avoid = p.get("avoid", "")
+    if not isinstance(avoid, str):
+        raise ValueError("'avoid' must be text.")
+    with _lock:
+        recent = randomopener.load_recent() if remember else []
+        out = randomopener.draw(pool, recent, randomopener.excluded_words(), avoid.strip().lower() or None)
+    out["word"] = out["word"].upper()
+    out["remembering"] = remember
+    out["cooldown"] = randomopener.COOLDOWN
+    return jsonify(out)
+
+
+@app.post("/api/random_opener_played")
+def random_opener_played():
+    """The page reports that a random starting word was entered as the first guess, so it rests for a while."""
+    p = _payload()
+    word = p.get("word", "")
+    if not isinstance(word, str) or word.strip().lower() not in set(get_engine(False).guesses):
+        raise ValueError("That is not a word on the valid-guess list.")
+    if not _flag(p, "remember", True):
+        return jsonify({"recorded": False})
+    try:
+        with _lock:
+            recent = randomopener.mark_played(word)
+    except OSError:
+        return jsonify({"error": "Could not save your list of random starting words."}), 500
+    return jsonify({"recorded": True, "kept": len(recent)})
 
 
 @app.post("/api/openers")

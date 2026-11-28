@@ -79,7 +79,7 @@ Notes:
 3. Press **Add guess**. The coach updates. When many words are left it can take a few seconds. Click any past tile to fix
    a colour you got wrong.
 4. Read **Best next guess**. It gives the suggested word, a plain-language explanation, and a "More technical detail" fold-out
-   with the maths (bits of information, expected words left).
+   with the maths (bits of information, which measure how much a guess narrows down the answers, and expected words left).
 
 Everything else on the page is optional:
 
@@ -91,6 +91,10 @@ Everything else on the page is optional:
   - **Allow new words:** also consider words that are on none of the NYT's lists (see [New words](#new-words)).
   - **Treat any valid word as a possible answer:** counts all ~15,000 valid words as possible answers. The first analysis in
     this mode takes several seconds and a few hundred MB of memory, and the play-out of the rest of the game is switched off.
+- **Random starting word:** for a challenge. Before your first guess, press **Give me a word** to get a random opener instead of the
+  best one. Choose **A possible answer** (a word that could really be the answer) or **Any valid word (harder)** (any of the ~15,000
+  words, most of them odd). Press **Use** to put it in the guess box, play it in Wordle, and enter the colours: the coach helps from
+  your second guess. Asking again gives a different word and uses nothing up. See [Random starting word](#random-starting-word).
 - **Check my own guess:** type any word to compare it with the coach's pick. It works before your first guess too, so you can
   test a starting word. It ignores the Real guesses only setting, because it can rate any word.
 - **Best next guess**, under the explanation:
@@ -227,14 +231,14 @@ Two more adjustments apply:
   count for a tenth as much.
 - A small model (`answerlike.py`) nudges each unlisted word up or down, between half and double, by how much it *looks like* an
   answer (the NYT's list leaves out most plurals, past tenses, names and obscure words). Trained without the 78 newer answers, it
-  ranks them well above chance (AUC about 0.91, against about 0.83 for plain familiarity). It cannot separate MOXIE from OZZIE, and
+  ranks them well above chance (a score of about 0.91, against about 0.83 for plain familiarity, where 0.5 is a coin toss and 1 is perfect). It cannot separate MOXIE from OZZIE, and
   names like HENRY still score high.
 
 Familiarity comes from `wordfreq`, a general word-frequency list built from books, news, subtitles and web text, not from Wordle.
 The overall weight for new words is an estimate, not an NYT figure.
 
 Why membership in the answer list matters more than word frequency: very common words (YEARS, TIMES, BASED...) are valid guesses
-but are not answers, because the answer list leaves out most plurals and past-tense forms. In the bundled lists only about 0.6% of
+but are not answers, because the answer list leaves out most plurals and past-tense forms. In the downloaded lists only about 0.6% of
 answers end in a single S, against about 34% of the other valid guesses.
 
 ### Likely and unlikely answers
@@ -269,6 +273,27 @@ The **Anagrams** card lists the other valid Wordle words made from exactly the s
 a possible answer (not used yet), a possible answer (used before), or not on any NYT list. Under **Best next guess**, an **Anagrams**
 fold-out shows the same list for the suggested word, with the count in its title so a trap is visible before you open it. These are the
 classic Hard Mode traps.
+
+### Random starting word
+
+The **Random starting word** card (shown before your first guess) is for players who want a harder game than the best opener gives.
+
+- **A fair draw.** Every word that is allowed has exactly the same chance. With the possible answers that is 1 in about 2,393;
+  with every valid word it is 1 in about 14,855. The draw uses your operating system's own random numbers
+  (`secrets.SystemRandom`), not a seeded generator, and it picks without favouring any word.
+- **A cooldown.** The coach keeps the last **365** random words you actually played, in `data/random_openers.json`, and leaves them out.
+  So at least 365 other starting words must be played before a word can be offered again. One list covers both choices, because
+  every possible answer is also a valid word. Over a long run every word still turns up equally often.
+- **What that means in practice.** With no list, a repeat is quite likely sooner than people expect: even odds by about the 58th word
+  from the possible answers, or about the 144th from every valid word. (It is the same surprise as two people in a room sharing a
+  birthday: repeats arrive earlier than you would guess.) With the 365 list, no repeat comes
+  before the 367th word, and even odds only arrive at about the 419th (possible answers) or the 507th (every valid word).
+- **Asking is free.** A word only counts as played when you enter it as your first guess. Press **Give me another word** as often as
+  you like.
+- **Switch the list off.** Untick **Don't offer my last 365 starting words again** to ignore the list and keep nothing. Deleting
+  `data/random_openers.json` clears it. A missing or damaged file is simply treated as an empty list.
+- **Words you never want offered.** Make `data/random_exclude.txt` with one word per line (lines starting with `#` are notes). Those
+  words are never drawn. The valid-word list includes some rude and obscure words, so this is the place to remove any you dislike.
 
 ## Tested starting words
 
@@ -340,6 +365,8 @@ from the average.
 | `data/nyt_past_answers.json` | *Made by the page:* earlier NYT answers. Not included. |
 | `data/nyt_bot_list.txt` | *Optional, not included:* the WordleBot's answer list (see below). |
 | `data/opener_replay.json` | The saved starting-word replays (made on 15 to 22 November 2026 with `tools/opener_replay.py`). It is included so the opening-word advice works at once. New runs you make are added to it. |
+| `data/random_openers.json` | *Made by the page:* the last 365 random starting words you played. Yours alone, and kept out of the repository. |
+| `data/random_exclude.txt` | *Optional, not included:* words you never want the random starting word to offer. |
 | `data/meta.json`, `data/backups/` | *Made by the page:* update records and backups. |
 
 The word lists came from public GitHub lists (see [Credits](#credits-and-licences)). The NYT has edited its lists since launch.
@@ -374,6 +401,7 @@ position-specific tests can give different results, because those files change w
   - **Download past NYT answers** (asks the NYT for earlier days' answers, never today's);
   - **Look up online** (sends just the one word to dictionaryapi.dev, and to Wiktionary if needed).
 - The very first start downloads the two word lists from GitHub (once; see [Install and start](#install-and-start)).
+- Your random-starting-word list (`data/random_openers.json`) is only a file on your computer. It is never sent anywhere.
 - Everything else works with no internet.
 
 ## Limits
@@ -398,7 +426,8 @@ position-specific tests can give different results, because those files change w
 | `wordle_coach/words.py` | Loads the word lists, including `data/bot_solutions.txt` and the optional `data/nyt_bot_list.txt`. |
 | `wordle_coach/openers.py` | Reads the saved starting-word replays and works out the opening word and Win by guess 2. |
 | `wordle_coach/dictionary.py`, `tools/build_dictionary.py` | Meaning and pronunciation lookup, and the script that builds `data/dictionary.json`. |
-| `wordle_coach/updater.py` | Checks for word-list changes and downloads past NYT answers. |
+| `wordle_coach/randomopener.py` | The random starting word: a fair draw and the 365-word cooldown list. |
+| `wordle_coach/updater.py` | Downloads the two word lists on the first start, checks for word-list changes, and downloads past NYT answers. |
 | `wordle_coach/selfplay.py` | Lets the solver play itself: `python -m wordle_coach.selfplay --n 300 --hard` (add `--refine` to include the play-out when few words remain; slower). Results depend on the answer list, so figures quoted here may not reproduce exactly. |
 | `tools/opener_replay.py` | Replays whole games for each opening word on all CPU cores and reports the average guesses. |
 | `app.py`, `templates/`, `static/` | The Flask web page. |

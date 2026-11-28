@@ -26,7 +26,7 @@ class GuessVersusFiller(unittest.TestCase):
         self.assertFalse(f.is_candidate)
         self.assertLess(exp[f.word], exp[g.word] - 0.4)          # the filler should clearly win (the real guess is now the best of its kind by expected guesses)
         self.assertEqual(an.best.word, f.word)                   # and be the headline recommendation
-        self.assertLess(exp[f.word], 3.0)                           # roughly 2.4 with the bundled lists
+        self.assertLess(exp[f.word], 3.0)                           # roughly 2.4 with the downloaded lists
 
     def test_expected_guesses_are_sane(self):
         an = ENGINE.analyse(IGHT)

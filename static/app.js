@@ -86,6 +86,7 @@ const STATE_NAME = ["grey (not in the word)", "yellow (wrong place)", "green (ri
 
 function renderBoard() {
   const board = $("board");
+  $("randomCard").hidden = history.length > 0;          // a random starting word is only for the first guess
   clear(board);
   for (let r = 0; r < MAX_GUESSES; r++) {
     const row = el("div", "row");
@@ -191,6 +192,7 @@ async function addGuess() {
     catch (err) { focusWord = keepFocus; throw err; }
     history = trial;
     saveGame();
+    randomWordWasPlayed();
     entry = { word: "", colours: [0, 0, 0, 0, 0] };
     say($("entryMsg"), "");
     syncEntry();
@@ -913,9 +915,94 @@ $("nytBtn").addEventListener("click", async () => {
   runAnalysis();                                  // the new past answers change the candidates and the weighting
 });
 
+// ---------------------------------------------------------------- random starting word (a challenge)
+// Asking for a word uses nothing up. It only counts as played (and then rests for 365 words) when it is entered as the
+// first guess of a game. The draw and the rest list are on the server (wordle_coach/randomopener.py).
+let randomUsed = "";                                  // the word the player last pressed Use on
+let randomWord = "";                                   // the word on show, in capitals
+
+function saveRandom() {
+  try {
+    localStorage.setItem("wc-random", JSON.stringify({ word: randomWord, pool: $("randomPool").value, remember: $("randomRemember").checked }));
+  } catch (e) { /* storage unavailable: this just won't be remembered */ }
+}
+function renderRandom(d) {
+  const out = $("randomOut"); clear(out);
+  if (!randomWord) { out.hidden = true; return; }
+  out.hidden = false;
+  out.appendChild(el("p", "bigword", randomWord));
+  if (d) {
+    const n = (k) => k.toLocaleString("en-AU");
+    let text = d.available === 1 ? "Only 1 word was left to choose from" : `Chosen from ${n(d.available)} words`;
+    if (d.resting) text += d.resting === 1 ? "; 1 word you played recently is resting" : `; ${n(d.resting)} words you played recently are resting`;
+    if (d.ignored_rest) text += "; your list of recent words was ignored because every word was on it";
+    out.appendChild(el("p", "hint", text + "."));
+    const cd = d.cooldown ? $("randomCooldown") : null;
+    if (cd) cd.textContent = d.cooldown;
+  }
+  const use = el("button", "primary", `Use ${randomWord}`);
+  use.type = "button";
+  use.addEventListener("click", () => { randomUsed = randomWord; useWord(randomWord); });
+  out.appendChild(use);
+}
+function loadRandom() {
+  try {
+    const s = JSON.parse(localStorage.getItem("wc-random") || "{}");
+    if (["answers", "all"].includes(s.pool)) $("randomPool").value = s.pool;
+    if (typeof s.remember === "boolean") $("randomRemember").checked = s.remember;
+    if (typeof s.word === "string" && /^[A-Z]{5}$/.test(s.word)) randomWord = s.word;
+  } catch (e) { /* ignore damaged saved data */ }
+  renderRandom(null);
+  resendPlayed();
+  if (randomWord) $("randomBtn").textContent = "Give me another word";
+}
+// Words whose "played" report did not get through are kept and sent again later.
+function pendingPlayed() {
+  try { const a = JSON.parse(localStorage.getItem("wc-random-pending") || "[]"); return Array.isArray(a) ? a.filter((w) => /^[A-Z]{5}$/.test(w)) : []; }
+  catch (e) { return []; }
+}
+function setPendingPlayed(list) {
+  try { localStorage.setItem("wc-random-pending", JSON.stringify(list.slice(-50))); } catch (e) { /* storage unavailable */ }
+}
+async function sendPlayed(word) {
+  try {
+    await api("/api/random_opener_played", { word, remember: true });
+    setPendingPlayed(pendingPlayed().filter((w) => w !== word));
+  } catch (e) {
+    const p = pendingPlayed();
+    if (!p.includes(word)) setPendingPlayed(p.concat(word));
+  }
+}
+function resendPlayed() { pendingPlayed().forEach((w) => sendPlayed(w)); }
+function randomWordWasPlayed() {
+  if (history.length !== 1) return;
+  const first = history[0].word.toUpperCase();
+  if (!randomWord && !randomUsed) return;
+  if (first !== randomWord && first !== randomUsed) return;
+  randomWord = ""; randomUsed = ""; renderRandom(null); saveRandom();
+  $("randomBtn").textContent = "Give me a word";
+  if ($("randomRemember").checked) sendPlayed(first);
+}
+$("randomBtn").addEventListener("click", async () => {
+  const btn = $("randomBtn");
+  btn.disabled = true; say($("randomMsg"), "");
+  resendPlayed();
+  try {
+    const d = await api("/api/random_opener", { pool: $("randomPool").value, remember: $("randomRemember").checked, avoid: randomWord.toLowerCase() });
+    randomWord = d.word; renderRandom(d); saveRandom();
+    btn.textContent = "Give me another word";
+  } catch (e) {
+    say($("randomMsg"), e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+["randomPool", "randomRemember"].forEach((id) => $(id).addEventListener("change", saveRandom));
+
 // ---------------------------------------------------------------- start
 loadSettings();
 loadGame();
+loadRandom();
 renderBoard();
 loadStatus().then(() => runAnalysis());
 

@@ -1,6 +1,10 @@
 """updater.py - find out whether the word lists have changed, and update them.
 
-Two independent jobs:
+Three independent jobs:
+
+0. download_missing_lists()
+   On the very first start, download the two word lists (data/answers.txt and data/guesses.txt) if they are missing.
+   It checks they look right first, and only saves them if both are fine.
 
 1. check_updates()/apply_updates()
    Compare our two lists against the public sources in SOURCES, show you the
