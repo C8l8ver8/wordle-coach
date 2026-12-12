@@ -1042,6 +1042,43 @@ class WordleEngine:
         found.sort(key=lambda f: (-(f["listed"] > 0), -f["guess"], -f["listed"], -f["count"], f["position"]))
         return found[:limit]
 
+    def letter_shares(self, history, pool: str = "answers", prior: "Prior | None" = None, per_position: int = 8) -> dict:
+        """How common each letter is among the words that still fit the colours (for the "Letters left" card).
+
+        It uses the same words and the same likelihood weights as the coach's advice. A letter counts once per word, however
+        many times the word repeats it. Returns:
+          n          how many words still fit (0 if the colours contradict each other)
+          letters    [{letter, share}] for every letter that appears in at least one fitting word, most common first
+          positions  five lists (one per place in the word) of the `per_position` most common letters for that place
+          found      {letter: 2 or 1}: green (2) or yellow (1) somewhere in your guesses, so the page can colour it
+          note       a plain-language note when the coach had to look beyond its usual words (same as the advice shows)
+        A share is the fraction (0 to 1) of the likelihood weight of the fitting words that holds the letter."""
+        history = self.normalise_history(history)
+        found: dict[str, int] = {}
+        for word, code in history:
+            for ch, d in zip(word, decode(code)):
+                if d > found.get(ch, 0):
+                    found[ch] = d
+        comp = self._compute(history, pool, prior)
+        words = comp.cand_words
+        if not words:
+            return {"n": 0, "letters": [], "positions": [[] for _ in range(WORD_LEN)], "found": found, "note": comp.note or ""}
+        w = np.asarray(comp.wvec, dtype=float) if comp.wvec is not None else np.ones(len(words))
+        total = float(w.sum())
+        grid = np.array([[ord(ch) - 97 for ch in x] for x in words])             # one row per word, one column per place
+        present = np.zeros((len(words), 26), dtype=bool)
+        for place in range(WORD_LEN):
+            present[np.arange(len(words)), grid[:, place]] = True
+        share = np.minimum((present * w[:, None]).sum(axis=0) / total, 1.0)
+        order = sorted((i for i in range(26) if share[i] > 0), key=lambda i: (-share[i], i))
+        positions = []
+        for place in range(WORD_LEN):
+            by = np.minimum(np.bincount(grid[:, place], weights=w, minlength=26) / total, 1.0)
+            top = sorted((i for i in range(26) if by[i] > 0), key=lambda i: (-by[i], i))[:per_position]
+            positions.append([{"letter": chr(97 + i), "share": float(by[i])} for i in top])
+        return {"n": len(words), "letters": [{"letter": chr(97 + i), "share": float(share[i])} for i in order],
+                "positions": positions, "found": found, "note": comp.note or ""}
+
     def outcome_groups(self, history, word: str, pool: str = "answers", limit: int = 6, examples: int = 80):
         """How a guess would split the listed candidates: [{pattern, emoji, count, examples}, ...]."""
         history = self.normalise_history(history)

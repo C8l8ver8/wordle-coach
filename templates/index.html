@@ -91,6 +91,13 @@
       <div id="randomOut" hidden></div>
     </div>
 
+    <div class="card" id="lettersCard">
+      <h2>Letters left</h2>
+      <p class="hint">Want to think of the word yourself? Tick the box to see just the letters that are still possible, most common first. It hides the coach's Best next guess and Real guess or filler panels until you untick it.</p>
+      <label class="randomkeep"><input type="checkbox" id="lettersOnly"> Letters only (hide the Best next guess and Real guess or filler)</label>
+      <div id="lettersOut" aria-live="polite" hidden></div>
+    </div>
+
     <div class="card">
       <h2>Check my own guess</h2>
       <p class="hint">Thinking of playing a word? See how it compares with the best option, before you commit. Works for your starting word too.</p>
@@ -143,7 +150,7 @@
   </section>
 </main>
 
-<div class="lower">
+<section class="lower" aria-label="Detailed advice">
     <div class="card" id="topCard" hidden>
       <h2>Top guesses compared</h2>
       <p class="hint">The best guesses come first. Early on they are ranked by how much they tell you. When few words are left, they are ranked by the average number of guesses needed to finish, as the official WordleBot does, so the Bits column may not be in order.</p>
@@ -153,9 +160,9 @@
         <li><b>Past NYT answer:</b> whether the NYT has used the word before. A word used long ago counts as less likely to return, and one used recently is a long shot, however familiar it is.</li>
         <li><b>Everyday English:</b> how common the word is, in case you would rather play a familiar one.</li>
       </ul>
-      <p class="hint">Click a word to see why it ranks where it does (the Best next guess card above explains it). To play it, press the "Use" button on that card to copy it into the "Word you played" box.</p>
+      <p class="hint">Click a word to see why it ranks where it does (the Best next guess card explains it, when it is showing). To play a word, type it into the "Word you played" box, or press "Use" on the Best next guess card.</p>
       <p class="hint"><label>Show the top <select id="topN"><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select> guesses</label></p>
-      <table id="topTable"></table>
+      <div class="tablewrap"><table id="topTable"></table></div>
       <div id="playoutBox" hidden>
         <p class="hint">The table above is ordered by how much each word tells you. For a check that follows the game all the way through, the coach can play out the rest of the game for every possible answer after each of the top 20 words, and rank them by the average number of guesses it would take to finish. It is slow (usually 1 to 4 minutes, and it stops after about 4), so it only runs when you ask.</p>
         <button type="button" id="playoutBtn">Check by play-out</button>
@@ -180,9 +187,9 @@
       <details class="help"><summary>What do these columns mean?</summary><div id="openerHelpBody"></div></details>
       <div class="scroll"><table id="openerTable"></table></div>
     </div>
-</div>
+</section>
 
-<div class="lower">
+<section class="lower" aria-label="Word lists">
     <div class="card" id="listsCard">
       <h2>Word lists</h2>
       <p id="listStatus" class="hint">Loading&hellip;</p>
@@ -193,7 +200,7 @@
       </div>
       <div id="updateOut"></div>
     </div>
-</div>
+</section>
 
 <footer>
   <p>Wordle Coach &middot; runs on your computer &middot; nothing you enter leaves it, except when you press an update button or &ldquo;Look up online&rdquo;.</p>

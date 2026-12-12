@@ -10,7 +10,6 @@ let history = [];                                     // [{word: "slate", patter
 let entry = { word: "", colours: [0, 0, 0, 0, 0] };   // the guess currently being typed
 let adding = false;                                   // true while a new guess is being worked out (stops a second click doing it twice)
 let analysisSeq = 0;                                  // ignore out-of-date server replies
-let pendingList = false;                              // are there downloaded list changes waiting?
 
 // ---------------------------------------------------------------- helpers
 function el(tag, cls, text) {
@@ -67,7 +66,7 @@ async function api(path, body) {
                                   body: JSON.stringify(body || {}) });
   let data = {};
   try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
-  if (!res.ok) throw new Error(data.error || `The server returned an error (${res.status}).`);
+  if (!res.ok) { const err = new Error(data.error || `The server returned an error (${res.status}).`); err.status = res.status; throw err; }
   return data;
 }
 
@@ -220,6 +219,7 @@ async function runAnalysis(h = history, strict = false) {
   } catch (e) {
     if (strict) throw e;
     renderError(e.message);
+    refreshLetters(h);
     return;
   } finally {
     setBusy(false);
@@ -228,7 +228,90 @@ async function runAnalysis(h = history, strict = false) {
   if (focusWord && !data.focus) focusWord = null;     // no longer legal or no longer different: back to the coach's pick
   renderAnalysis(data, h);
   refreshOpeners(h);
+  refreshLetters(h);
 }
+
+// ---------------------------------------------------------------- letters left
+// A card for players who want to think of the word themselves: the letters still possible, most common first.
+// While it is ticked the Best next guess card is hidden.
+const PLACE_NAME = ["1st letter", "2nd letter", "3rd letter", "4th letter", "5th letter"];
+let lettersSeq = 0;                                   // ignore out-of-date server replies
+function lettersOn() { return $("lettersOnly").checked; }
+const SURE = 1 - 1e-9;                                // a share this close to 1 counts as every word
+function wordsText(n) { return n === 1 ? "1 word" : `${n.toLocaleString("en-AU")} words`; }
+function pctText(share) {
+  const p = share * 100;
+  return share >= SURE ? "100%" : p < 1 ? "<1%" : `${Math.min(99, Math.round(p))}%`;
+}
+function saveLetters() {
+  try { localStorage.setItem("wc-letters", JSON.stringify({ on: lettersOn() })); } catch (e) { /* storage unavailable */ }
+}
+function loadLetters() {
+  try { $("lettersOnly").checked = !!JSON.parse(localStorage.getItem("wc-letters") || "{}").on; } catch (e) { /* ignore */ }
+  $("suggestCard").hidden = lettersOn();
+}
+function renderLetters(d, h) {
+  const out = $("lettersOut"); clear(out);
+  out.hidden = false;
+  if (h.length && h[h.length - 1].pattern === "ggggg") { out.appendChild(el("p", "hint", `Solved in ${h.length}! Press New game to start again.`)); return; }
+  if (!d.n) { out.appendChild(el("p", "hint", "No word fits those colours. Check the colours you entered for each guess.")); return; }
+  if (d.note) out.appendChild(el("p", "notice", d.note));
+  out.appendChild(el("p", "hint", `Each letter shows the share of the ${wordsText(d.n)} still possible that contain it. ` +
+    "Words count for more or less the way the coach weighs them (answers used before count for less, for example), so these are likelihoods, not plain counts. " +
+    "A letter counts once per word, so think about repeated letters yourself. Green and yellow letters are marked as on your board."));
+  const chips = el("div", "lchips");
+  d.letters.forEach((x) => {
+    const c = el("span", "lchip");
+    const st = d.found[x.letter];
+    if (st) c.dataset.s = String(st);
+    c.setAttribute("aria-label", `${x.letter}, ${pctText(x.share)}${st === 2 ? ", green on your board" : st === 1 ? ", yellow on your board" : ""}`);
+    c.appendChild(el("b", "", x.letter));
+    c.appendChild(document.createTextNode(pctText(x.share)));
+    chips.appendChild(c);
+  });
+  out.appendChild(chips);
+  const fold = el("details", "help");
+  fold.appendChild(el("summary", "", "Where in the word?"));
+  const first = d.positions.map((p, i) => ({ x: p[0], i })).find((e) => e.x);
+  if (first) fold.appendChild(el("p", "hint", `Each column is one place in the word, and the table shows the 8 most common letters for that place. ` +
+    `For example, ${first.x.letter} ${pctText(first.x.share)} under ${PLACE_NAME[first.i]} means ${pctText(first.x.share)} of the ` +
+    `${wordsText(d.n)} still possible have ${first.x.letter} as their ${PLACE_NAME[first.i]}. ` +
+    "This is a different count from the list above, which counts a letter wherever it sits."));
+  const table = el("table", "ltable");
+  const head = el("tr");
+  PLACE_NAME.forEach((name) => head.appendChild(el("th", "", name)));
+  table.appendChild(head);
+  const rows = Math.max(...d.positions.map((p) => p.length));
+  for (let r = 0; r < rows; r++) {
+    const tr = el("tr");
+    d.positions.forEach((place) => {
+      const x = place[r];
+      const td = el("td", "lcell", x ? `${x.letter} ${pctText(x.share)}` : "");
+      if (x && place.length === 1 && x.share >= SURE && d.found[x.letter] === 2) td.dataset.s = "2";
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  }
+  fold.appendChild(table);
+  out.appendChild(fold);
+}
+async function refreshLetters(h = history) {
+  const mine = ++lettersSeq;
+  $("suggestCard").hidden = lettersOn();
+  if (lettersOn()) $("optionsCard").hidden = true;
+  if (!lettersOn()) { $("lettersOut").hidden = true; return; }
+  const box = $("lettersOut");
+  if (box.hidden) { clear(box); box.hidden = false; box.appendChild(el("p", "hint", "Working out the letters\u2026")); }
+  let d;
+  try { d = await api("/api/letters", { history: h.map((g) => ({ word: g.word, pattern: g.pattern })), ...settings() }); }
+  catch (e) { if (mine === lettersSeq) { const out = $("lettersOut"); clear(out); out.hidden = false; out.appendChild(el("p", "msg error", e.message)); } return; }
+  if (mine === lettersSeq) renderLetters(d, h);
+}
+$("lettersOnly").addEventListener("change", () => {
+  saveLetters();
+  refreshLetters();
+  if (!lettersOn()) runAnalysis();                     // unticked: bring the Best next guess and Real guess or filler panels back
+});
 
 // ---------------------------------------------------------------- click-to-sort headings (the opener table)
 // A first click sorts a column best-first, a second click reverses it, a third returns to the usual order.
@@ -254,21 +337,20 @@ function sortableTable(table, cols, rows, buildRow) {
     clear(table);
     const head = el("tr");
     cols.forEach((c, i) => {
-      const th = el("th", (c.num ? "num " : "") + "sortable", c.label);
+      const th = el("th", (c.num ? "num " : "") + "sortable");
       const on = !!state && state.col === i;
-      th.setAttribute("role", "button");
-      th.tabIndex = 0;
-      th.title = "Click to sort by this column; click again to reverse, and once more for the usual order";
       th.setAttribute("aria-sort", on ? (state.dir > 0 ? "ascending" : "descending") : "none");
-      if (on) th.appendChild(el("span", "sort-arrow", state.dir > 0 ? " \u25B2" : " \u25BC"));
-      const act = () => { state = nextSort(state, i, c.first); draw(i); };
-      th.addEventListener("click", act);
-      th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+      const btn = el("button", "sortbtn", c.label);
+      btn.type = "button";
+      btn.title = "Click to sort by this column; click again to reverse, and once more for the usual order";
+      if (on) btn.appendChild(el("span", "sort-arrow", state.dir > 0 ? " \u25B2" : " \u25BC"));
+      btn.addEventListener("click", () => { state = nextSort(state, i, c.first); draw(i); });
+      th.appendChild(btn);
       head.appendChild(th);
     });
     table.appendChild(head);
     sortRows(rows, cols, state).forEach((r) => table.appendChild(buildRow(r)));
-    if (focusCol !== undefined) head.children[focusCol].focus();
+    if (focusCol !== undefined) head.children[focusCol].querySelector("button").focus();
   }
   draw();
 }
@@ -508,7 +590,7 @@ function renderTrap(box, t) {
 
 function renderOptions(o, n) {
   const card = $("optionsCard");
-  if (!o) { card.hidden = true; return; }
+  if (!o || lettersOn()) { card.hidden = true; return; }       // (the letters-only tickbox hides this panel too: it names the coach's picks)
   card.hidden = false;
   const box = $("optionsOut"); clear(box);
   const grid = el("div", "options");
@@ -965,15 +1047,20 @@ function setPendingPlayed(list) {
   try { localStorage.setItem("wc-random-pending", JSON.stringify(list.slice(-50))); } catch (e) { /* storage unavailable */ }
 }
 async function sendPlayed(word) {
+  const p = pendingPlayed();
+  if (!p.includes(word)) setPendingPlayed(p.concat(word));     // keep it until the server confirms (the tab might close first)
+  const done = () => setPendingPlayed(pendingPlayed().filter((w) => w !== word));
   try {
     await api("/api/random_opener_played", { word, remember: true });
-    setPendingPlayed(pendingPlayed().filter((w) => w !== word));
+    done();
   } catch (e) {
-    const p = pendingPlayed();
-    if (!p.includes(word)) setPendingPlayed(p.concat(word));
+    if (e.status >= 400 && e.status < 500) done();             // a refusal will never work, so stop retrying it
   }
 }
-function resendPlayed() { pendingPlayed().forEach((w) => sendPlayed(w)); }
+function resendPlayed() {
+  if (!$("randomRemember").checked) { setPendingPlayed([]); return; }   // the player switched the list off: keep nothing
+  pendingPlayed().forEach((w) => sendPlayed(w));
+}
 function randomWordWasPlayed() {
   if (history.length !== 1) return;
   const first = history[0].word.toUpperCase();
@@ -1003,6 +1090,7 @@ $("randomBtn").addEventListener("click", async () => {
 loadSettings();
 loadGame();
 loadRandom();
+loadLetters();
 renderBoard();
 loadStatus().then(() => runAnalysis());
 

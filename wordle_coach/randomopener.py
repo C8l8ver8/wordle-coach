@@ -16,6 +16,9 @@ How it works, in plain terms:
 
 The history file is only ever a list of words. A missing, damaged or hand-edited file is treated as an empty list.
 """
+
+from __future__ import annotations
+
 import json
 import re
 import secrets
@@ -56,9 +59,11 @@ def load_recent(path: Path | None = None) -> list[str]:
 def excluded_words(path: Path | None = None) -> set[str]:
     """Words you never want offered (data/random_exclude.txt; blank lines and lines starting with # are ignored)."""
     try:
-        text = (path or EXCLUDE_FILE).read_text(encoding="utf-8")
-    except (OSError, ValueError):
+        raw = (path or EXCLUDE_FILE).read_bytes()
+    except OSError:
         return set()
+    # Notepad and PowerShell can save as UTF-16, or as UTF-8 with a hidden marker at the start: read all of those.
+    text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace")
     out = set()
     for line in text.splitlines():
         line = line.split("#", 1)[0].strip().lower()

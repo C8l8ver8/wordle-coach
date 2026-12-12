@@ -37,6 +37,7 @@ _po_engines: dict[int, tuple] = {}   # the engine used by play-out checks (see _
 PLAYOUT_WORDS = 20                # how many of the top guesses (by information) a play-out check ranks
 PLAYOUT_SECONDS = 240             # stop checking after this long and report the words done so far
 MIN_ANSWERS = 1000                # fewer answers than this means data/answers.txt is empty or damaged
+MIN_GUESSES = 5000                # fewer valid guesses than this means data/guesses.txt is empty or cut short
 _pending_update: dict = {}        # lists downloaded by "check", waiting for you to press "apply"
 
 
@@ -50,6 +51,10 @@ def get_engine(exclude_used: bool) -> WordleEngine:
             engine = _engines.get(exclude_used)
             if engine is None:
                 answers, guesses = load_lists(exclude_used=exclude_used)
+                if len(guesses) < MIN_GUESSES:
+                    raise ValueError(f"The valid-guess list looks damaged: it holds only {len(guesses):,} words (about 14,900 are "
+                                     "expected). Delete data/guesses.txt and start Wordle Coach again to download it afresh, or "
+                                     "restore it from data/backups/.")
                 if len(answers) < MIN_ANSWERS:
                     raise ValueError(f"The answer list looks damaged: it holds only {len(answers):,} words (about 2,300 are "
                                      "expected). Delete data/answers.txt and start Wordle Coach again to download it afresh, or "
@@ -565,6 +570,22 @@ def random_opener_played():
     except OSError:
         return jsonify({"error": "Could not save your list of random starting words."}), 500
     return jsonify({"recorded": True, "kept": len(recent)})
+
+
+@app.post("/api/letters")
+def letters():
+    """The "Letters left" card: how common each letter is among the words that still fit (same words and weights as the advice)."""
+    p = _payload()
+    _hard, pool, exclude, _real_only, weight = _settings(p)
+    history = _history(p)
+    with _lock:
+        eng, prior, fallback_note = _resolve(history, pool, exclude, weight, _new_words(p), _by_age(p))
+        out = eng.letter_shares(history, pool=pool, prior=prior)
+    up = lambda x: dict(x, letter=x["letter"].upper())
+    note = (fallback_note + (" " + out["note"] if out["note"] else "")) if fallback_note else out["note"]
+    return jsonify({"n": out["n"], "note": note, "letters": [up(x) for x in out["letters"]],
+                    "positions": [[up(x) for x in place] for place in out["positions"]],
+                    "found": {k.upper(): v for k, v in out["found"].items()}})
 
 
 @app.post("/api/openers")

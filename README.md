@@ -95,6 +95,12 @@ Everything else on the page is optional:
   best one. Choose **A possible answer** (a word that could really be the answer) or **Any valid word (harder)** (any of the ~15,000
   words, most of them odd). Press **Use** to put it in the guess box, play it in Wordle, and enter the colours: the coach helps from
   your second guess. Asking again gives a different word and uses nothing up. See [Random starting word](#random-starting-word).
+- **Letters left:** for players who want to think of the word themselves. Tick **Letters only (hide the Best next guess and Real guess or filler)** to see
+  the letters that are still possible, most common first, with the share of the words still possible that contain each letter.
+  Letters ruled out by grey tiles drop off, and the order changes as your colours narrow the words down. Green and yellow letters stay
+  in the list, coloured to match your board. A closed fold-out, **Where in the word?**, has a second table of the most common letters for each place (1st letter to 5th
+  letter), which uses your green and yellow clues too. It gives no word suggestions. Untick the box and the two panels come back. The other cards
+  below (for example **Top guesses compared**) are not hidden and still show words.
 - **Check my own guess:** type any word to compare it with the coach's pick. It works before your first guess too, so you can
   test a starting word. It ignores the Real guesses only setting, because it can rate any word.
 - **Best next guess**, under the explanation:
@@ -293,7 +299,7 @@ The **Random starting word** card (shown before your first guess) is for players
 - **Switch the list off.** Untick **Don't offer my last 365 starting words again** to ignore the list and keep nothing. Deleting
   `data/random_openers.json` clears it. A missing or damaged file is simply treated as an empty list.
 - **Words you never want offered.** Make `data/random_exclude.txt` with one word per line (lines starting with `#` are notes). Those
-  words are never drawn. The valid-word list includes some rude and obscure words, so this is the place to remove any you dislike.
+  words are never drawn. Notepad or PowerShell can save the file; either way works. The valid-word list includes some rude and obscure words, so this is the place to remove any you dislike.
 
 ## Tested starting words
 

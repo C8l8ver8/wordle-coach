@@ -54,6 +54,13 @@ button:disabled { opacity: .45; cursor: default; }
 .randomkeep { display: block; margin: 10px 0 0; font-size: .88rem; color: var(--muted); cursor: pointer; }
 #randomPool { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 #randomOut .bigword { margin: 4px 0; }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.lchip { border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; font-size: .9rem; }
+.lchip b { margin-right: 4px; }
+.lchip[data-s="2"], td.lcell[data-s="2"] { background: #3b7a36; border-color: #3b7a36; color: #fff; }       /* darker than the tile green: white text needs 4.5:1 */
+.lchip[data-s="1"], td.lcell[data-s="1"] { background: var(--yellow); border-color: var(--yellow); color: #1d1d1f; }
+table.ltable { border-collapse: collapse; margin: 6px 0; font-size: .88rem; }
+table.ltable th, table.ltable td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; }
 .legend { font-size: .82rem; color: var(--muted); margin: 10px 0 0; }
 .badge { display: inline-block; min-width: 1.4em; text-align: center; border-radius: 4px; color: #fff; font-size: .75rem; padding: 0 3px; margin-right: 4px; }
 .badge.g { background: var(--green); } .badge.y { background: var(--yellow); color: #1d1d1f; } .badge.x { background: var(--grey); }
@@ -171,8 +178,11 @@ td.used-before { color: var(--yellow); }
 .opt.close { border: 2px dashed var(--yellow); }
 .opt-flag { font-size: .8rem; font-weight: 700; color: var(--yellow); text-transform: uppercase; letter-spacing: .04em; }
 .opt-note { font-size: .85rem; font-style: italic; color: var(--muted, #9aa0a6); margin: .1rem 0; }
-th.sortable { cursor: pointer; user-select: none; }
-th.sortable:hover, th.sortable:focus-visible { color: var(--text); }
+th.sortable { user-select: none; }
+button.sortbtn { all: unset; cursor: pointer; }
+button.sortbtn:hover, button.sortbtn:focus-visible { color: var(--text); }
+button.sortbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tablewrap { overflow-x: auto; }
 .sort-arrow { font-size: .7rem; }
 
 /* Top guesses table: fillers are muted when real guesses share the table, with a divider before them */
